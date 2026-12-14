@@ -273,6 +273,138 @@ PRAGMA user_version;
 .quit
 ```
 
+## Die Punkt-Befehle
+
+Alles, was mit einem Punkt anfängt, ist kein SQL, sondern ein Befehl der sqlite3-Shell. Diese Befehle brauchen **kein** Semikolon am Ende. SQL-Befehle dagegen schon, sonst wartet die Shell mit `...>` auf mehr.
+
+| Befehl | Bedeutung |
+|------|-----------|
+| `.help` | alle Befehle anzeigen |
+| `.tables` | alle Tabellen anzeigen |
+| `.schema` | CREATE-Befehle aller Tabellen anzeigen |
+| `.schema buchungen` | CREATE-Befehl einer Tabelle |
+| `.indexes buchungen` | Indizes einer Tabelle |
+| `.databases` | welche Datei geöffnet ist |
+| `.headers on` | Spaltennamen mit ausgeben |
+| `.mode column` | Ausgabe als Spalten |
+| `.mode box` | Ausgabe als Tabelle mit Rahmen |
+| `.mode csv` | Ausgabe als CSV |
+| `.mode markdown` | Ausgabe als Markdown-Tabelle |
+| `.once datei.csv` | nur die nächste Ausgabe in eine Datei |
+| `.output datei.txt` | alle Ausgaben in eine Datei |
+| `.output` | Ausgabe wieder auf den Bildschirm |
+| `.read datei.sql` | SQL-Befehle aus einer Datei ausführen |
+| `.timer on` | Laufzeit jeder Abfrage anzeigen |
+| `.show` | aktuelle Einstellungen anzeigen |
+| `.quit` oder `.exit` | sqlite3 beenden |
+
+### Beispiel: Tabellen und Aufbau ansehen
+
+```
+sqlite> .tables
+buchungen    wertpapiere
+sqlite> .indexes buchungen
+idx_buchungen_wertpapier
+sqlite> .schema wertpapiere
+CREATE TABLE wertpapiere (
+        id        INTEGER PRIMARY KEY,
+        ticker    TEXT NOT NULL UNIQUE,
+        name      TEXT NOT NULL,
+        typ       TEXT NOT NULL DEFAULT 'Aktie',
+        isin      TEXT,
+        angelegt  TEXT NOT NULL
+    , wkn TEXT);
+```
+
+Gut zu sehen: Die Spalte `wkn` wurde später mit `ALTER TABLE` angehängt (Schema-Version 2).
+
+### Beispiel: schönere Ausgabe
+
+```
+sqlite> .mode box
+sqlite> SELECT ticker, name, isin FROM wertpapiere;
+┌────────┬───────────┬──────────────┐
+│ ticker │   name    │     isin     │
+├────────┼───────────┼──────────────┤
+│ AAPL   │ Apple     │ US0378331005 │
+│ MSFT   │ Microsoft │ US5949181045 │
+└────────┴───────────┴──────────────┘
+```
+
+### Beispiel: Ergebnis direkt in eine CSV-Datei
+
+```
+sqlite> .headers on
+sqlite> .mode csv
+sqlite> .once dividenden.csv
+sqlite> SELECT * FROM buchungen WHERE art = 'Dividende';
+sqlite> .mode column
+```
+
+`.once` gilt nur für die nächste Abfrage, danach geht die Ausgabe wieder auf den Bildschirm.
+
+### Beispiel: Abfragen aus einer Datei
+
+Abfragen, die ich öfter brauche, lege ich in eine Datei, z. B. `abfragen.sql`, und lade sie mit:
+
+```
+sqlite> .read abfragen.sql
+```
+
+Oder ohne die Shell zu öffnen:
+
+```bash
+sqlite3 -readonly -header -column config/depot.db < abfragen.sql
+```
+
+Ein einzelner Befehl geht auch direkt:
+
+```bash
+sqlite3 -readonly config/depot.db ".tables"
+```
+
+## Nützliche Abfragen fürs Depot
+
+Bestand je Wertpapier (Käufe minus Verkäufe):
+
+```sql
+SELECT w.name,
+       SUM(CASE WHEN b.art = 'Kauf'    THEN b.stueck
+                WHEN b.art = 'Verkauf' THEN -b.stueck
+                ELSE 0 END) AS stueck
+  FROM buchungen b JOIN wertpapiere w ON w.id = b.wertpapier_id
+ GROUP BY w.name
+HAVING stueck > 0;
+```
+
+Dividenden pro Jahr, brutto und netto:
+
+```sql
+SELECT substr(datum, 1, 4) AS jahr,
+       ROUND(SUM(betrag), 2) AS brutto,
+       ROUND(SUM(betrag - gebuehren - steuern - quellensteuer), 2) AS netto
+  FROM buchungen
+ WHERE art = 'Dividende'
+ GROUP BY jahr
+ ORDER BY jahr;
+```
+
+Hier sieht man, warum das Datum als ISO-Text gespeichert ist: `substr(datum, 1, 4)` liefert direkt das Jahr.
+
+Gebühren insgesamt:
+
+```sql
+SELECT ROUND(SUM(gebuehren), 2) AS gebuehren_gesamt FROM buchungen;
+```
+
+Anzahl Buchungen je Art:
+
+```sql
+SELECT art, COUNT(*) AS anzahl FROM buchungen GROUP BY art;
+```
+
+> **Hinweis:** Die Zahlen hier sind nur zum Nachschauen. Einstand und Gewinne nach FIFO rechnet das Dashboard in Python, das geht in reinem SQL nur sehr umständlich.
+
 Buchungen als CSV exportieren, z. B. für Excel:
 
 ```bash
