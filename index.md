@@ -20,6 +20,7 @@ Ich arbeite seit Jahren mit Linux-Systemen in produktiven Umgebungen und dokumen
   
 ## Technische Dokumentationen
 - [Python – Praxis-Doku](python/index.md)
+- [SQLite mit Python – Beispiele aus meinem Aktien-Dashboard](python/sqlite.md)
 - [Git – Praxis-Doku](gitdoku/index.md)
 - [Proxmox - Praxis-Doku](proxmox/index.md)
 - [Hyper-V - Praxis-Doku](hyperv/index.md)

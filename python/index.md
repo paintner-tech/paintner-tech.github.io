@@ -33,5 +33,6 @@ Funktionen wie ein rotierender Logger müsste man in Bash erst aufwendig selbst 
 - [Konfiguration einlesen – ein einfaches Bespiel](read_config.html)
 - [Debugging – Python Debugging mit pdb](debuggen.html)
 - [Colored outputs – Colored Terminal Output in Python](Colored_Terminal_Output.html)
+- [SQLite – Datenbank in einer Datei (Beispiele aus meinem Aktien-Dashboard)](sqlite.html)
   
 
